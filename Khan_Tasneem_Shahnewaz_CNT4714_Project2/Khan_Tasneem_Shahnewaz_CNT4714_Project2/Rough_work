@@ -1,0 +1,558 @@
+/* Name: Tasneem Shahnewaz Khan
+Course: CNT 4714 Fall 2026
+Assignment title: 
+Project 2 – Synchronized/Cooperating Threads – A Banking Simulation
+Due Date: October 4, 2026
+*/
+
+//Bank interface specifies abstract methods to define the allowed behaviors on a bank account.
+public interface TheBank {
+
+	//add methods to interface as needed - only some examples shown here
+	
+	//deposit arguments: deposit amount, thread name making the deposit
+	public abstract void deposit(int value, int accountNum, String name);
+	
+	//withdrawal arguments: withdrawal amount, thread name making the withdrawal
+	public abstract void withdrawal(int value, int accountNum, String name);
+	
+	//transfer arguments: transfer amount, from account, to account, thread name making the transfer
+	public abstract void transfer(int value, int fromAccount, int toAccount, String name);
+	
+	//flagged transactions are logged independently into a log file
+	//flagged transactions arguments: transaction amount, thread name making the transaction, type of the thread making the transaction
+	//use "D" for depositor thread thread type, and "W" for withdrawal thread type
+	//public abstract void flagged_transaction (int value, String name, String trans_type, ...);
+	public abstract void flagged_transaction (int value, String name, String trans_type);
+	
+	//internal banking audit - examines balance only
+	public abstract void internalAudit();
+	
+	//external banking audit - Treasury Dept. - examines balance only
+	public abstract void treasuryAudit();
+	
+}
+
+
+/* Name: Tasneem Shahnewaz Khan
+Course: CNT 4714 Fall 2026
+Assignment title: 
+Project 2 – Synchronized/Cooperating Threads – A Banking Simulation
+Due Date: October 4, 2026
+*/
+
+import java.io.*;
+import java.io.IOException;
+import java.util.*;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.concurrent.locks.Condition;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
+
+public class ABankAccount implements TheBank{
+
+	//Lock to control mutually exclusive access to the bank account
+	private Lock accessLock = new ReentrantLock();
+	
+	//condition variables as needed
+	private final Condition withdrawCondition = accessLock.newCondition();
+	private final Condition transferCondition = accessLock.newCondition();
+	
+	//variables for the bank account
+	private int balance1 = 0;
+	private int balance2 = 0;
+	
+	String outputFileName = "transactions.tsv";
+	
+	private int transactionNumber = 1;
+	private int lastInternalAuditNum = 0;
+	private int lastTreasuryAuditNum = 0;
+	
+	private static final int DEPOSIT_ALERT_LEVEL = 450;
+	private static final int WITHDRAWAL_ALERT_LEVEL = 90;
+	private static final int TRANSFER_ALERT_LEVEL = 500;
+	
+	//extra methods
+	//return the name
+	private String accountNameTag(int accountNum)
+	{
+		return "JA-" + accountNum;
+	}
+	
+	//for reading both balances
+	public int[] getBalances()
+	{
+		//lock it
+		accessLock.lock();
+		
+		try
+		{
+			int arrayBalance[] =  {balance1, balance2};
+			return arrayBalance;
+		}
+		finally
+		{
+			//unlock the bank account
+			accessLock.unlock(); //release the lock for another thread to enter
+		} //end finally block
+	}
+	
+	
+	//method used to log flagged transactions made against the bank account
+	public void flagged_transaction(int value, String transaction_thread, String transaction_type) 
+	{
+		//set up the file writer object
+		try (FileWriter transactionFile = new FileWriter(outputFileName, true);
+			BufferedWriter bw = new BufferedWriter(transactionFile))
+		{
+			//determine the action based of D or W type of acc
+            String action = "";
+            if(transaction_type.equals("D"))
+            {
+            	action = "issued deposit of";
+            }
+            else
+            {
+            	action = "issued withdrawal of";
+            }
+            
+            //set up the date format
+            String timestamp = new SimpleDateFormat("MM/dd/yyyy HH:mm:ss z").format(new Date());
+            
+            //write to file
+            bw.write("Agent " + transaction_thread + " " + action + ":\t" + String.format("%.2f", value) + " at:\t" + timestamp + "\t Transaction Number : " + transactionNumber);
+            bw.newLine();
+		}
+		catch (IOException ioExceptione)
+		{
+			System.out.println("Error writing to file.");
+		}
+	} // end method flagged_transaction
+	
+	
+	
+	
+	//method used to make a deposit into the bank account
+	//public void deposit( int value, String dep, ... ) //deposit method
+//	public void deposit(int depositAmount, String sharedAcct, String agent)
+	public void deposit(int depositAmount, int accountNum, String agent)
+	{
+		//get the lock on the account
+		accessLock.lock(); //acquire the lock if free else go to sleep
+		try 
+		{
+			//make deposit into account
+//			balance += depositAmount;
+			
+			//pick the right balance
+			int newBalance;
+            if (accountNum == 1) 
+            {
+            	//make a deposit
+            	balance1 += depositAmount;
+            	newBalance = balance1;
+            }
+            else 
+            {
+            	//make a deposit
+            	balance2 += depositAmount;
+            	newBalance = balance2;
+            }
+            
+            //pick the right label
+			String label = accountNameTag(accountNum);
+       
+			
+			//System.out.println("Deposit Agent " + agent + " deposits $" + depositAmount + " into account " + sharedAcct + "\t\t Balance is: $" + balance);
+			System.out.println("Agent " + agent + " deposits $" + depositAmount + " into: " + label + "\t\t(+)  " + label + " balance is: $" + newBalance + "\t\t\t" + transactionNumber + "\n");
+			
+			//handle transaction logging for flagged transaction
+			if(depositAmount > DEPOSIT_ALERT_LEVEL)
+			{
+				System.out.println("\n* * * Flagged Transaction * * * Agent " + agent +" Made A Deposit In Excess of $" + String.format("%.2f", DEPOSIT_ALERT_LEVEL) + " USD - See Flagged Transaction Log.\n");
+				
+				//call the method
+				flagged_transaction(depositAmount, agent, "D");
+			}
+			
+			//increment the transaction number
+			transactionNumber++;
+			
+			//signal all waiting threads that deposit has been made
+			withdrawCondition.signalAll();
+			transferCondition.signalAll();
+			
+		} // end try block
+		catch(Exception e)
+		{
+			System.out.println("Exception thrown making a deposit of funds.");
+		} // end catch block
+		finally
+		{
+			//unlock the bank account
+			accessLock.unlock(); //release the lock for another thread to enter
+		} //end finally block
+	}// end method deposit
+	
+	
+	
+	
+	//method used to make a withdrawal from the bank account
+	//public void withdrawal(int value, String wit, ..)
+//	public void withdrawal(int withdrawalAmount, String sharedAcct, String agent)
+	public void withdrawal(int withdrawalAmount, int accountNum, String agent)
+	{
+		//lock the bank account
+		accessLock.lock(); //acquire the lock if free else go to sleep
+		try
+		{
+			//pick the right balance
+			int currentBalance;
+            if (accountNum == 1) 
+            {
+            	currentBalance = balance1;
+            }
+            else 
+            {
+            	currentBalance = balance2;
+            }
+            
+            //pick the right label
+			String label = accountNameTag(accountNum);
+            
+			//check if withdrawing more than already exists and keep looping till a deposit is made
+			while (withdrawalAmount > currentBalance)
+			{
+				System.out.println("\t\tAgent " + agent + " attempts to withdraw $" + withdrawalAmount + " from " + label + " (******) WITHDRAWAL BLOCKED - INSUFFICIENT FUNDS!!! Balance only $" + currentBalance + "\n");
+				
+				//Using the await() method to release lock + sleep until signaled + re-acquire lock on wake up and re check after wake up
+				withdrawCondition.await();
+			}
+			
+			//if reached here it means there are some cash in the bank account. woo
+//			balance -= withdrawalAmount;
+			
+			//pick the right balance
+			int newBalance;
+            if (accountNum == 1) 
+            {
+            	//make a withdraw
+            	balance1 -= withdrawalAmount;
+            	newBalance = balance1;
+            }
+            else 
+            {
+            	//make a withdraw
+            	balance2 -= withdrawalAmount;
+            	newBalance = balance2;
+            }
+			
+			System.out.println("\t\tAgent " + agent + " withdraws $" + withdrawalAmount + " from " + label + "\t(-)  " + label + " balance is: $" + newBalance + "\t\t\t" + transactionNumber + "\n");
+			
+			//handle transaction logging for flagged transaction
+			if(withdrawalAmount > WITHDRAWAL_ALERT_LEVEL)
+			{
+				System.out.println("\n* * * Flagged Transaction * * * Agent " + agent +" Made A Withdrawal In Excess of $" + String.format("%.2f", DEPOSIT_ALERT_LEVEL) + " USD - See Flagged Transaction Log.\n");
+				
+				//call the method
+				flagged_transaction(withdrawalAmount, agent, "W");
+			}
+			
+			//finally move to the next transaction
+			transactionNumber++;
+			
+		}
+		catch(Exception e)
+		{
+			System.out.println("Exception thrown making a withdrawal of funds.");
+		} // end catch block
+		finally
+		{
+			//unlock the bank account
+			accessLock.unlock(); //release the lock for another thread to enter
+		} //end finally block
+	}
+	
+	//method used to transfer from account 1 to 2
+	public void transfer(int value, int fromAccount, int toAccount, String name)
+	{
+		//using the trylock method to ensure not to wait indefinitely and try again later
+		//check if lock can be acquired else try again later
+		if(!accessLock.tryLock())
+		{
+			return;
+		}
+		
+		try
+		{
+			// whose the from and to?
+			int fromBalance;
+			int toBalance;
+			if (fromAccount == 1) 
+            {
+            	fromBalance = balance1;
+            	toBalance = balance2;
+            }
+            else 
+            {
+            	fromBalance = balance2;
+            	toBalance = balance1;
+            }
+			
+			//chexk if sufficient fund
+			if(value > fromBalance)
+			{
+				System.out.println("TRANSFER --> Agent " + name + " TRANSFER ABORTED from " + accountNameTag(fromAccount) + " to " + accountNameTag(toAccount)  + " -- insufficient funds, balance is currently $" + fromBalance + ")\n");
+				return;
+			}
+			
+		    //transfer the money
+			if(fromAccount == 1)
+			{
+				balance1 -= value;
+				balance2 += value;
+			}
+			else
+			{
+				balance2 -= value;
+				balance1 += value;
+			}
+			
+			//the new values at the moment
+			int newFromBalance = (fromAccount == 1) ? balance1 : balance2;
+            int newToBalance   = (toAccount   == 1) ? balance1 : balance2;
+			
+			//displayyy
+			System.out.println("TRANSFER --> Agent " + name + " transferring $" + value + " from " + accountNameTag(fromAccount) + " to " + accountNameTag(toAccount) + " - - " + accountNameTag(fromAccount) + " balance is now $" + newFromBalance);
+			System.out.println("TRANSFER COMPLETE --> Acount " + accountNameTag(toAccount) + " balance now $" + newToBalance);
+			
+			//finally move to the next transaction
+			transactionNumber++;
+		}
+		finally
+		{
+			//unlock the bank account
+			accessLock.unlock(); //release the lock for another thread to enter
+		} //end finally block
+		
+	} //end of method
+	
+	
+	//internal banking audit - examines balance only
+	public void internalAudit()
+	{
+		//using the trylock method to ensure not to wait indefinitely and try again later
+		//check if lock can be acquired else try again later
+		if(!accessLock.tryLock())
+		{
+			return;
+		}
+		
+		try
+		{
+			//calcullate the last transaction
+			int sinceLast = transactionNumber - lastInternalAuditNum;
+			
+			//Display items
+			System.out.println("\n" + "* ".repeat(80) + "\n");
+            System.out.println("Internal Bank Audit Beginning...\n");
+            System.out.println("The total number of transactions since last Internal audit is: " + sinceLast +"\n");
+            System.out.println("INTERNAL BANK AUDITOR FINDS CURRENT ACCOUNT BALANCE FOR JA-1 TO BE: " + balance1);
+            System.out.println("INTERNAL BANK AUDITOR FINDS CURRENT ACCOUNT BALANCE FOR JA-2 TO BE: " + balance2);
+            System.out.println("\nInternal Bank Audit Complete.");
+            System.out.println("\n" + "* ".repeat(80) + "\n");
+            
+            //update the last transaction number
+            lastInternalAuditNum = transactionNumber;
+		}
+		finally
+		{
+			accessLock.unlock();
+		}
+	}
+		
+	//external banking audit - Treasury Dept. - examines balance only
+	public void treasuryAudit() 
+	{
+		//using the trylock method to ensure not to wait indefinitely and try again later
+		//check if lock can be acquired else try again later
+		if(!accessLock.tryLock())
+		{
+			return;
+		}
+		
+		try
+		{
+			//calcullate the last transaction
+			int sinceLast = transactionNumber - lastTreasuryAuditNum;
+			
+			//Display items
+			System.out.println("\n" + "* ".repeat(80) + "\n");
+            System.out.println("UNITED STATES DEPARTMENT OF THE TREASURY - Bank Audit Beginning...\n");
+            System.out.println("The total number of transactions since last Treasury Department audit is: " + sinceLast +"\n");
+            System.out.println("TREASURY DEPT AUDITOR FINDS CURRENT ACCOUNT BALANCE FOR JA-1 TO BE: " + balance1);
+            System.out.println("TREASURY DEPT AUDITOR FINDS CURRENT ACCOUNT BALANCE FOR JA-2 TO BE: " + balance2);
+            System.out.println("\nUNITED STATES DEPARTMENT OF THE TREASURY - Bank Audit Terminated...");
+            System.out.println("\n" + "* ".repeat(80) + "\n");
+            
+            //update the last transaction number
+            lastTreasuryAuditNum = transactionNumber;
+		}
+		finally
+		{
+			accessLock.unlock();
+		}
+	}
+
+}
+
+
+/* Name: Tasneem Shahnewaz Khan
+Course: CNT 4714 Fall 2026
+Assignment title: 
+Project 2 – Synchronized/Cooperating Threads – A Banking Simulation
+Due Date: October 4, 2026
+*/
+
+
+
+
+
+import java.util.Random;
+
+public class Depositor implements Runnable
+{
+	private static final int MAX_DEPOSIT = 600;
+	private static final int MAXSLEEPTIME = 1700;
+	private static Random depositAmount = new Random();
+	private static Random sleepTime = new Random();
+	private ABankAccount jointAccount1;
+	//private AbankAccount jointAccount2;
+	private int accountNum;
+	private String tname;
+	
+	
+	
+	//constructor
+	public Depositor (ABankAccount shared1, String name) // references to the joint accounts and the thread's name making the deposit
+	{
+		jointAccount1 = shared1;
+		//jointAccount2 = shared2; //add the second bank account later
+		tname = name;
+		
+	} // end Deposit constructor
+	
+	
+	//Add money to the bank account
+	public void run()
+	{
+		while(true)
+		{
+			try // sleep random time for simulation, select account, then add money
+			{
+				
+				//initial testing of random account number generation = 50-50 chance for each account number
+				//int countOf1s = 0;
+				//int countOf2s = 0;
+				//for (int x = 1; x <= 10; x++) {// change the value of x for testing purposes. try 100, 1000
+				//accountNum = (Math.random() <= 0.5) ? 1 : 2;
+				//System.out.println("account number is: " + accountNum);
+				//if (accountNum == 1) {
+				// countOf1s++;
+				//} else { countOf2s++;
+				//}
+				//System.out.println("countOf1s = " + countOf1s);
+				//System.out.println("countOf2s = " + countOf2s);
+				
+				
+				
+				//accountNum = (Math.random() <= 0.5) ? 1 : 2;
+				//if (accountNum == 1) {
+					// lock account 1 --- lock(account1); ---> if (trylock(account1))
+					// deposit(val, account1, Thread.name);
+					//unlock account1
+					//make deposit in account 1
+					//}
+				//}
+				//else {
+					// make deposit in account 2
+					//}
+				
+				//test version of deposit
+				//jointAccount1.deposit(depositAmount.nextInt(MAX_DEPOSIT-1+1)+1,"JA-1",tname); // make deposit
+				
+				
+				//}
+				//Whether successful deposit or not - sleep agent for next attempt
+				//Thread.sleep(generator.nextInt(3000));  //sleep thread - was 3000 fixed time - see next line
+				Thread.sleep(sleepTime.nextInt(MAXSLEEPTIME-1+1)+1); //sleep thread - was 1500
+				//Thread.sleep(1);
+				//Thread.yield();
+				
+			} //end try
+			catch(InterruptedException exception)
+			{
+				exception.printStackTrace();
+			} // end catch
+		}// end while
+	}// end method run
+
+} // end class Depositor
+
+
+
+
+/* Name: Tasneem Shahnewaz Khan
+Course: CNT 4714 Fall 2026
+Assignment title: 
+Project 2 – Synchronized/Cooperating Threads – A Banking Simulation
+Due Date: October 4, 2026
+*/
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class ABankingSimulator {
+
+	public static void main(String[] args) {
+		// TODO Auto-generated method stub
+		
+        // header
+        System.out.println("\n*** CNT 4714 - FALL 2026 - PROJECT 2 - SIMULATION BEGINS...\n");
+        System.out.println("Deposit Agents\t\tWithdrawal Agents\t\tBalances\t\t\tTransaction Number");
+        System.out.println("*".repeat(15) + "\t\t" + "*".repeat(18) + "\t\t" + "*".repeat(24) + "\t\t" + "*".repeat(25));
+
+        // shared bank resoucres
+        ABankAccount bank = new ABankAccount();
+
+        // Thread pool: 5 + 10 + 2 + 1 + 1 = 19
+        // Use a FixedThreadPool() and an Executor object to control the threads.
+        ExecutorService executor = Executors.newFixedThreadPool(19);
+
+        // 5 depositor agents
+        for (int i = 0; i < 5; i++) {
+            executor.execute(new Depositor(bank, "DT" + i));
+        }
+
+        // 10 withdrawal agents
+        for (int i = 0; i < 10; i++) {
+            executor.execute(new withdrawal(bank, "WT" + i));
+        }
+
+        // 2 transfer agents
+        for (int i = 0; i < 2; i++) {
+            executor.execute(new Transfer(bank, "TR" + i));
+        }
+
+        // 1 internal auditor
+        executor.execute(new InternalAuditor(bank));
+
+        // 1 treasury auditor
+        executor.execute(new TreasuryAuditor(bank));
+
+	}
+
+}
+
+

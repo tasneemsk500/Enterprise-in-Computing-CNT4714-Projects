@@ -1,0 +1,68 @@
+<web-app>
+
+    <display-name>
+        Project-4 Enterprise (CNT 4714 - Fall - 2026)
+    </display-name>
+
+    <!-- Servlet definitions -->
+
+    <!-- For the root user application -->
+    <servlet>
+        <servlet-name>alpha</servlet-name>
+        <servlet-class>project4.RootUserServlet</servlet-class>
+    </servlet>
+
+        <servlet-mapping>
+            <servlet-name>alpha</servlet-name>
+            <url-pattern>/Front-End-Pages/RootUserApp</url-pattern>
+        </servlet-mapping>
+
+    <!-- For the client user application -->
+    <servlet>
+        <servlet-name>omega</servlet-name>
+        <servlet-class>project4.ClientUserServlet</servlet-class>
+    </servlet>
+
+        <servlet-mapping>
+            <servlet-name>omega</servlet-name>
+            <url-pattern>/Front-End-Pages/ClientUserApp</url-pattern>
+        </servlet-mapping>
+
+    <!-- For the Data Entry user - Add supliers Record -->
+
+    <!-- For the Data Entry user - Add Parts Record -->
+
+    <!-- For the Data Entry user - Add Jobs Record -->
+
+    <!-- For the Data Entry user - Add Shipments Record -->
+
+    <!-- For the accountant user application -->
+    <servlet>
+        <servlet-name>gamma</servlet-name>
+        <servlet-class>project4.AccountantUserServlet</servlet-class>
+    </servlet>
+
+        <servlet-mapping>
+            <servlet-name>gamma</servlet-name>
+            <url-pattern>/Front-End-Pages/AccountantUserApp</url-pattern>
+        </servlet-mapping>
+
+    <!-- The Authentication of users servlet -->
+    <servlet>
+        <servlet-name>eins</servlet-name>
+        <servlet-class>project4.AuthenticationServlet</servlet-class>
+    </servlet>
+
+    <!-- Servlet Mapping -->
+        <servlet-mapping>
+            <servlet-name>eins</servlet-name>
+            <url-pattern>/AuthenticationApp</url-pattern>
+        </servlet-mapping>
+
+    <!-- Default load page for the Project-4 webapp-->
+    <welcome-file-list>
+        <welcome-file>authentication.html</welcome-file>
+    </welcome-file-list>
+
+
+</web-app>

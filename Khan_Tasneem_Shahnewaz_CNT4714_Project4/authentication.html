@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+
+<html lang="en">
+    <head>
+        <title>CNT 4714 Fall 2026 - Project 4 Enterprise System</title>
+        <meta charset="utf-8">
+        <style type="text/css">
+            <!--
+                body
+            {
+                background-color: black;
+                color: white;
+                font-family: "Arial Narrow", Arial, sans-serif;
+                text-align: center;
+            }
+            h1
+            {
+                color: yellow;
+                font-size: 40px;
+            }
+            h2
+            {
+                color: lime;
+                font-size: 30px;
+            }
+            .highlight
+            {
+                font-size: 24px;
+            }
+            h2.highlight
+            {
+                color: red;
+                font-size: 28px;
+            }
+            hr
+            {
+                border: 0;
+                border-top: 1px solid lightgray;
+                margin: 30px 0;
+            }
+            .field
+            {
+                color: yellow;
+                font-size: 24px;
+            }
+            input[type="text"], input[type="password"]
+            {
+                font-size: 20px;
+                width: 190px;
+                color: white;
+                background-color: #665c1f;
+                border: 2px solid #1a1a4d;
+            }
+            input[type="submit"]
+            {
+                font-size: 22px;
+                font-weight: bold;
+                color: lime;
+                background-color: #665c1f;
+                border: 1px solid gray;
+                padding: 4px 10px;
+                cursor: pointer;
+            }
+            -->
+        </style>
+    </head>
+    <body>
+        <h1>Welcome to the Fall 2026 Project 4 Enterprise System</h1>
+        <h2>A Servlet/JSP-based Multi-tiered Enterprise Application Using A Tomcat Container</h2>
+        <center><h2 class="highlight"> - User Authentication Page -</h2></center>
+        <hr />
+        <!-- <h3>Please enter your username and password below. Then click the Authentication button</h3>
+        <br /> -->
+    <!-- </p> -->
+        <form action="/Project-4/AuthenticationApp" method = "post">
+            <!-- <span>UserName &nbsp; &nbsp; <input type="text" id="username" name="username" autofocus="true"/></span>
+            <br /> -->
+            <p class="field">
+                UserName &nbsp; &nbsp; 
+                <input type="text" id="username" name="username" autofocus="true"/>
+            </p>
+            <!-- <br /> -->
+            <!-- <span>Password &nbsp; &nbsp; <input type="password" id="psswd" name="psswd"/></span> -->
+            <p class="field">
+                Password &nbsp; &nbsp; 
+                <input type="password" id="psswd" name="psswd"/>
+            </p>
+            <br>
+            <!-- <br /> <br /> -->
+            <input type="submit" value="Click To Authenticate" />
+        </form>
+        <br /> <br /> <br />
+        <hr />
+    </body>
+</html>
